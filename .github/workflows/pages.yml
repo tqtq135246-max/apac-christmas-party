@@ -1,0 +1,47 @@
+name: pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the party page
+        run: |
+          set -euo pipefail
+          mkdir -p site
+          curl -fL --retry 5 --retry-delay 2 -o site/index.html "https://pomf2.lain.la/f/ih3uivdf.txt"
+          python3 - << 'PY'
+          import hashlib
+          data = open("site/index.html", "rb").read()
+          h = hashlib.sha256(data).hexdigest()
+          print("bytes", len(data))
+          print("sha256", h)
+          expect = "0778aff16d8a5fa839f1b56b1858a480e2dfd92fbacd496ba795a37ce89c95d9"
+          if h != expect:
+              raise SystemExit("checksum mismatch")
+          if b"youtube-nocookie.com/embed/" not in data:
+              raise SystemExit("youtube embed missing")
+          if b"customBellDataUrl" not in data:
+              raise SystemExit("school bell missing")
+          PY
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
